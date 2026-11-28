@@ -4,14 +4,32 @@ import { describe, expect, it } from "vitest";
 const read = (path: string) => readFileSync(new URL(`../../${path}`, import.meta.url), "utf8");
 
 describe("packaging", () => {
-  const packageJson = JSON.parse(read("package.json")) as {
+  interface Manifest {
+    dependencies: Record<string, string>;
+    devDependencies: Record<string, string>;
     devEngines: { runtime: { version: string } };
-  };
+  }
+  const packageJson = JSON.parse(read("package.json")) as Manifest;
   const nodeVersion = packageJson.devEngines.runtime.version;
+  const nodeMajor = nodeVersion.split(".")[0];
 
   it("builds the image with the Node version the project pins", () => {
-    expect(read("Dockerfile")).toContain(`FROM node:${nodeVersion}-alpine@sha256`);
-    expect(read(".nvmrc").trim()).toBe(nodeVersion.split(".")[0]);
+    const from = /^FROM node:(\S+)-alpine@/m.exec(read("Dockerfile"))?.[1];
+    expect(
+      nodeVersion,
+      "devEngines.runtime.version in package.json must be the Dockerfile's Node version: " +
+      "change it, then run pnpm install --lockfile-only",
+    ).toBe(from);
+    expect(read(".nvmrc").trim()).toBe(nodeMajor);
+  });
+
+  it("types Node's API for the Node major it runs on", () => {
+    expect(packageJson.devDependencies["@types/node"]).toMatch(new RegExp(`^\\^${nodeMajor}\\.`));
+  });
+
+  it("imports the domhandler types cheerio uses, not another major version", () => {
+    const cheerio = JSON.parse(read("node_modules/cheerio/package.json")) as Manifest;
+    expect(packageJson.dependencies.domhandler).toBe(cheerio.dependencies.domhandler);
   });
 
   // A tag can be pushed again with other contents; a digest or a commit cannot.

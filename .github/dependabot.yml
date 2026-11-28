@@ -13,6 +13,14 @@ updates:
     groups:
       minor-and-patch:
         update-types: [minor, patch]
+    ignore:
+      # Its major version is the Node major: bump it with Node, see the docker entry.
+      - dependency-name: "@types/node"
+        update-types: [version-update:semver-major]
+      # Only imported for its types, which must be those cheerio uses: a second major
+      # version is another `Element` class. It follows cheerio's dependency.
+      - dependency-name: domhandler
+        update-types: [version-update:semver-major]
 
   # Actions are pinned to a commit: Dependabot updates it and the "# vX.Y.Z" comment.
   - package-ecosystem: github-actions
@@ -23,10 +31,12 @@ updates:
       actions:
         patterns: ["*"]
 
-  # The Node base image in the Dockerfile. Its version must match devEngines.runtime in
-  # package.json (and the major version in .nvmrc): the packaging test fails until you push
-  # that change to the Dependabot branch. Major versions are a deliberate upgrade, by hand,
-  # and odd ones are not LTS.
+  # The Node base image in the Dockerfile. pnpm runs the same Node (devEngines.runtime in
+  # package.json) and records it in pnpm-lock.yaml, so on the Dependabot branch:
+  #   1. set devEngines.runtime.version to the new version
+  #   2. pnpm install --lockfile-only, then commit and push both files
+  # The packaging test fails until then. Major versions (and @types/node with them) are a
+  # deliberate upgrade by hand: change the major in .nvmrc too.
   - package-ecosystem: docker
     directory: /
     schedule: { interval: weekly }
