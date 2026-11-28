@@ -34,6 +34,7 @@
     "start": "node --env-file-if-exists=.env dist/main.js",
     "events": "tsx --env-file-if-exists=.env src/cli.ts",
     "fixtures:from-har": "tsx scripts/har-to-fixtures.ts",
+    "fake-aurion": "tsx scripts/fake-aurion-server.ts",
     "check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm test"
   },
   "dependencies": {

@@ -1,0 +1,26 @@
+# Public HTTPS entry point (docker compose --profile https up -d). Caddy gets and renews a
+# Let's Encrypt certificate for $DOMAIN on its own; ports 80 and 443 must reach this machine.
+{$DOMAIN} {
+	# Only the iCal feed is public: calendar apps need to reach it, and its URL carries a
+	# secret. The REST API stays on 127.0.0.1:3000.
+	handle /cal/* {
+		reverse_proxy api:3000
+	}
+
+	# To publish the REST API too, set API_TOKEN in .env first, then replace this block with
+	#   handle { reverse_proxy api:3000 }
+	handle {
+		respond "Not found" 404
+	}
+
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+		-Server
+	}
+
+	# No access log on purpose: it would record the feed URL, token included. The API logs
+	# requests itself, with the token redacted.
+}

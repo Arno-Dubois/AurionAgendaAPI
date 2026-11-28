@@ -1,14 +1,20 @@
+# Supply chain. These apply whenever pnpm picks a version (pnpm add, pnpm update, a
+# Dependabot PR), transitive dependencies included. `--frozen-lockfile` installs, as in CI
+# and Docker, pick nothing: they check the lockfile against these rules ("Lockfile passes
+# supply-chain policies") and each package against its hash.
+
+# Ignore versions published less than 7 days ago (in minutes; pnpm's default is 1 day), as
+# Dependabot's cooldown does: most hijacked or broken releases are pulled within days. For an
+# urgent fix, list the exact version under minimumReleaseAgeExclude.
+minimumReleaseAge: 10080
+
+# Refuse a version published with weaker proof of origin than earlier ones (for example
+# without npm provenance when previous releases had it): the sign of a stolen publish token.
+trustPolicy: no-downgrade
+
+# Transitive dependencies must come from the registry, not from a git repository or a URL.
+blockExoticSubdeps: true
+
+# Install scripts only run for the packages listed here.
 allowBuilds:
   esbuild: true
-minimumReleaseAgeExclude:
-  - "@typescript-eslint/eslint-plugin@8.73.0"
-  - "@typescript-eslint/parser@8.73.0"
-  - "@typescript-eslint/project-service@8.73.0"
-  - "@typescript-eslint/scope-manager@8.73.0"
-  - "@typescript-eslint/tsconfig-utils@8.73.0"
-  - "@typescript-eslint/type-utils@8.73.0"
-  - "@typescript-eslint/types@8.73.0"
-  - "@typescript-eslint/typescript-estree@8.73.0"
-  - "@typescript-eslint/utils@8.73.0"
-  - "@typescript-eslint/visitor-keys@8.73.0"
-  - typescript-eslint@8.73.0

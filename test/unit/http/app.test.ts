@@ -248,4 +248,41 @@ describe("HTTP API (recorded school year, Thursday 19 Nov 2026 10:00)", () => {
       expect(spec.components.securitySchemes).toHaveProperty("bearerAuth");
     });
   });
+
+  describe("behind a reverse proxy", () => {
+    async function remoteAddressLogged(
+      trustProxy: string | boolean,
+      from: string,
+    ): Promise<unknown> {
+      await app.close();
+      const lines: string[] = [];
+      const service = new ScheduleService(provider, fixedClock("2026-11-19T10:00"), {
+        timezone: "Europe/Paris",
+        maxRangeDays: 366,
+      });
+      app = await buildApp({
+        service,
+        trustProxy,
+        logger: { level: "info", stream: { write: (line: string) => lines.push(line) } },
+      });
+      await app.inject({
+        url: "/health",
+        remoteAddress: from,
+        headers: { "x-forwarded-for": "203.0.113.7" },
+      });
+      const incoming = lines
+        .map((line) => JSON.parse(line) as { msg: string; req?: { remoteAddress: string } })
+        .find((entry) => entry.msg === "incoming request");
+      return incoming?.req?.remoteAddress;
+    }
+
+    it("logs the client address forwarded by a trusted proxy", async () => {
+      expect(await remoteAddressLogged("172.16.0.0/12", "172.18.0.5")).toBe("203.0.113.7");
+    });
+
+    it("ignores X-Forwarded-For from anyone else, or when no proxy is trusted", async () => {
+      expect(await remoteAddressLogged("172.16.0.0/12", "198.51.100.1")).toBe("198.51.100.1");
+      expect(await remoteAddressLogged(false, "172.18.0.5")).toBe("172.18.0.5");
+    });
+  });
 });

@@ -1,10 +1,13 @@
 # AurionAgendaAPI
 
+[![CI](https://github.com/Arno-Dubois/AurionAgendaAPI/actions/workflows/ci.yml/badge.svg)](https://github.com/Arno-Dubois/AurionAgendaAPI/actions/workflows/ci.yml)
+
 Self-hosted TypeScript service that reads your timetable from **Aurion** (the JUNIA student
 portal) and exposes it as a JSON REST API and as an iCal feed you can subscribe to from
 Google Calendar, Apple Calendar or Outlook.
 
-> **Status:** milestone 3 of the [roadmap](#roadmap). The scraper, a CLI, the REST API and the iCal feed work; Docker packaging is next.
+> **Status:** milestone 4 of the [roadmap](#roadmap). The scraper, a CLI, the REST API and the iCal feed work, packaged as a Docker image with a [self-hosting guide](docs/self-hosting.md).
+
 
 ```text
 $ curl 'localhost:3000/v1/events/next'
@@ -49,7 +52,18 @@ pnpm events                                   # the next 7 days in the terminal
 pnpm events --from 2026-09-01 --to 2027-06-30 --json > year.json
 ```
 
-For a long-running instance: `pnpm build && pnpm start`.
+For a long-running instance, use Docker (see the [self-hosting guide](docs/self-hosting.md)
+for HTTPS and calendar subscriptions):
+
+```bash
+cp .env.example .env      # then fill it in
+docker compose up -d --build
+```
+
+Without Docker: `pnpm build && pnpm start`.
+
+**No JUNIA account?** `pnpm fake-aurion` serves the recorded, anonymised school year the
+tests use, and prints the `AURION_*` values to point the API at it.
 
 | Variable                             | Default                    |                                                                                                 |
 | ------------------------------------ | -------------------------- | ----------------------------------------------------------------------------------------------- |
@@ -65,6 +79,11 @@ For a long-running instance: `pnpm build && pnpm start`.
 | `CALENDAR_NAME`                      | `Aurion timetable`         | name calendar apps show for the subscription                                                    |
 | `CACHE_TTL_SECONDS`                  | `900`                      | how long Aurion answers are reused; `0` disables the cache                                      |
 | `LOG_LEVEL`                          | `info`                     | `debug`, `warn`, `silent`…                                                                      |
+| `TRUST_PROXY`                        | `false`                    | proxies whose `X-Forwarded-For` to believe (`true`, or addresses / CIDRs); for logs             |
+
+Each secret (`AURION_USERNAME`, `AURION_PASSWORD`, `API_TOKEN`, `CALENDAR_TOKEN`) can also be
+read from a file: `AURION_PASSWORD_FILE=/run/secrets/aurion_password`. This is how Docker
+secrets are passed, and keeps the value out of the process environment.
 
 ## REST API
 
@@ -174,8 +193,8 @@ repeated refreshes are answered from the cache. Each event becomes:
 The feed asks apps to refresh every hour (`REFRESH-INTERVAL` and `X-PUBLISHED-TTL`).
 
 **Subscribing.** Calendar apps fetch the feed from their own servers, so the URL must be
-reachable from the internet over HTTPS: a reverse proxy on a server (see milestone 4), or a
-tunnel such as Tailscale Funnel in front of `127.0.0.1:3000`. Then:
+reachable from the internet over HTTPS: Caddy on a server with a domain or Tailscale Funnel. The [self-hosting guide](docs/self-hosting.md#3-make-the-feed-reachable-over-https)
+covers all three. Then:
 
 - **Google Calendar** (web): _Other calendars_ → **+** → _From URL_. Google refreshes on its
   own schedule (often every few hours) and ignores the requested interval.
@@ -201,6 +220,31 @@ keep showing the last copy they fetched.
 
 ## Architecture
 
+```mermaid
+flowchart LR
+    subgraph clients[" "]
+        direction TB
+        cal["Calendar app"]
+        cli["curl / scripts / CLI"]
+    end
+    subgraph http["http (Fastify)"]
+        direction TB
+        feed["/cal/:token.ics"]
+        rest["/v1/events…"]
+    end
+    cal --> feed
+    cli --> rest
+    feed --> svc
+    rest --> svc
+    feed -. CalendarExporter .-> ical["ICalExporter"]
+    svc["ScheduleService"] -- ScheduleProvider --> cache["CachedScheduleProvider"]
+    cache -- ScheduleProvider --> aur["AurionScheduleProvider"]
+    aur -- "HTTPS, JSF forms" --> A[("aurion.junia.com")]
+```
+
+Arrows labelled with an interface name cross a port: each layer only knows the interface of
+the next one.
+
 ```text
 src/
 ├── domain/            Pure model, no I/O: CourseEvent, DateRange, DateExpression,
@@ -222,7 +266,7 @@ src/
 │       ├── AurionEventMapper    raw JSON → CourseEvent
 │       └── AurionScheduleProvider   implements ScheduleProvider: session reuse,
 │                                    re-login on expiry, serialisation
-├── config/            Env validation with zod
+├── config/            Env validation with zod, <NAME>_FILE secrets
 ├── main.ts            Composition root: builds the object graph by hand and starts the server
 └── cli.ts
 ```
@@ -251,7 +295,17 @@ Design choices:
   statuses in one place (`http/problem.ts`); unexpected errors never leak their message.
 - **Secrets stay secret.** `Credentials` redacts the password from `JSON.stringify`,
   `console.log` and string conversion. Tokens are compared in constant time and the
-  calendar token is redacted from request logs. HAR files are git-ignored.
+  calendar token is redacted from request logs. HAR files are git-ignored. Why the service
+  is self-hosted rather than shared: [ADR 0001](docs/adr/0001-self-hosted-credentials.md).
+- **A small, locked-down image.** Multi-stage build on Alpine: only production
+  dependencies and compiled JavaScript, no npm or corepack, files owned by root and run as
+  `node`. Compose adds a read-only filesystem, no Linux capabilities and memory limits. The
+  build context is an allow-list, so a `.env` or HAR file cannot end up in an image.
+- **Supply chain.** Nothing is pulled by a tag that could be moved: GitHub Actions are
+  pinned to a commit, Docker images to a digest, npm packages to the lockfile's hashes. New
+  versions only arrive through Dependabot pull requests, a week after their release, and
+  pnpm refuses packages younger than that, with weaker provenance than their earlier
+  releases, or fetched from git. A unit test fails if an unpinned action or image comes in.
 
 The reverse-engineered protocol is documented in [docs/aurion-protocol.md](docs/aurion-protocol.md).
 
@@ -265,7 +319,24 @@ pnpm check             # typecheck + lint + format + tests (what CI runs)
 
 The HTTP layer is tested with Fastify's `inject()` (no open port), against the recorded
 school year. One integration test wires the whole stack, as `main.ts` does, on top of
-`FakeAurion`.
+`FakeAurion`. Tests run in the `America/Los_Angeles` zone, so code that depends on the
+machine's zone fails everywhere, not only on CI.
+
+The Docker image has its own end-to-end check, run by CI on every build:
+
+```bash
+docker build -t aurion-agenda-api:dev .
+scripts/smoke-test-image.sh aurion-agenda-api:dev   # CONTAINER_ENGINE=podman also works
+```
+
+It starts the image against `pnpm fake-aurion` and checks the healthcheck, a real login
+and schedule request, the iCal feed, that no secret reaches the logs, that the app cannot
+write its own files and that it stops cleanly on `SIGTERM`.
+
+CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs `pnpm check` with
+coverage, then builds and smoke-tests the image, and on the default branch or a `v*` tag
+pushes it to `ghcr.io` for `amd64` and `arm64`. Dependabot proposes weekly updates of npm
+packages, actions and Docker images.
 
 Tests run against a `FakeAurion` that replays anonymised responses recorded from a real
 session. To refresh them after an Aurion update:
@@ -285,7 +356,7 @@ pseudonyms and refuses to write a fixture that contains your login.
 - [x] **1 — Scraper core:** typed client, tests against recorded responses, CLI
 - [x] **2 — REST API:** `GET /v1/events?from=…&to=…`, relative dates (`now`, `+P7D`), `/current`, `/next`, cache, OpenAPI docs
 - [x] **3 — iCal feed:** `GET /cal/<token>.ics`, subscribe from Google/Apple/Outlook calendar
-- [ ] **4 — Ship:** Dockerfile, docker-compose, deployment guide
+- [x] **4 — Ship:** Docker image, Compose with optional HTTPS (Caddy), CI building and publishing the image, [self-hosting guide](docs/self-hosting.md)
 - [ ] Ideas: change notifications (webhooks), grades
 
 ## Disclaimer

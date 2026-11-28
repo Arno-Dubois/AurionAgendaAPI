@@ -12,6 +12,7 @@ describe("loadServerConfigFromEnv", () => {
       calendarName: "Aurion timetable",
       cacheTtlSeconds: 900,
       logLevel: "info",
+      trustProxy: false,
     });
   });
 
@@ -48,6 +49,19 @@ describe("loadServerConfigFromEnv", () => {
     expect(() => loadServerConfigFromEnv({ CALENDAR_TOKEN: "0123456789abcdef/?#" })).toThrow(
       /CALENDAR_TOKEN: may only contain/,
     );
+  });
+
+  it.each([
+    ["true", true],
+    ["false", false],
+    ["loopback, uniquelocal", "loopback, uniquelocal"],
+    ["172.16.0.0/12,::1", "172.16.0.0/12,::1"],
+  ])("parses TRUST_PROXY=%s", (value, expected) => {
+    expect(loadServerConfigFromEnv({ TRUST_PROXY: value }).trustProxy).toBe(expected);
+  });
+
+  it("rejects a TRUST_PROXY that is not a list of addresses", () => {
+    expect(() => loadServerConfigFromEnv({ TRUST_PROXY: "yes please" })).toThrow(/TRUST_PROXY/);
   });
 
   it("rejects short tokens, bad ports and unknown log levels", () => {

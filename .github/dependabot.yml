@@ -1,0 +1,42 @@
+# Weekly update PRs, grouped so they stay reviewable. CI (tests + image smoke test) checks
+# each one. Every ecosystem waits a week after a release (Dependabot's default is 3 days):
+# most hijacked or broken versions are pulled by then. Security updates do not wait.
+#
+# Not covered: the BuildKit and binfmt images in ci.yml, bumped by hand (see the comment
+# there).
+version: 2
+updates:
+  - package-ecosystem: npm # reads pnpm-lock.yaml; pnpm-workspace.yaml applies its own rules
+    directory: /
+    schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+
+  # Actions are pinned to a commit: Dependabot updates it and the "# vX.Y.Z" comment.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
+    groups:
+      actions:
+        patterns: ["*"]
+
+  # The Node base image in the Dockerfile. Its version must match devEngines.runtime in
+  # package.json (and the major version in .nvmrc): the packaging test fails until you push
+  # that change to the Dependabot branch. Major versions are a deliberate upgrade, by hand,
+  # and odd ones are not LTS.
+  - package-ecosystem: docker
+    directory: /
+    schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
+    ignore:
+      - dependency-name: node
+        update-types: [version-update:semver-major]
+
+  # Caddy in compose.yaml.
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule: { interval: weekly }
+    cooldown: { default-days: 7 }

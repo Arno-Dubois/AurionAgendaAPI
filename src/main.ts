@@ -39,6 +39,7 @@ async function main(): Promise<void> {
         ? null
         : { token: server.calendarToken, name: server.calendarName, exporter: new ICalExporter() },
     version,
+    trustProxy: server.trustProxy,
     logger: {
       level: server.logLevel,
       redact: ["req.headers.authorization"],
@@ -47,7 +48,8 @@ async function main(): Promise<void> {
 
   if (server.apiToken === null && !["127.0.0.1", "localhost", "::1"].includes(server.host)) {
     app.log.warn(
-      `Listening on ${server.host} without API_TOKEN: anyone who can reach it can read your timetable.`,
+      `Listening on ${server.host} without API_TOKEN: anyone who can reach port ${String(server.port)} ` +
+        "can read your timetable. Publish it on 127.0.0.1 only, or set API_TOKEN.",
     );
   }
 

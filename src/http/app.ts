@@ -23,6 +23,8 @@ export interface AppOptions {
   calendar?: CalendarFeedOptions | null;
   /** Request URLs are always logged with secrets redacted. */
   logger?: FastifyServerOptions["logger"];
+  /** Fastify's `trustProxy`: which `X-Forwarded-*` headers to believe. Default: none. */
+  trustProxy?: FastifyServerOptions["trustProxy"];
   version?: string;
 }
 
@@ -30,8 +32,18 @@ export interface AppOptions {
  * Builds the HTTP application without starting it, so tests can drive it with `inject()`.
  */
 export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
-  const { service, apiToken = null, calendar = null, logger = false, version = "0.0.0" } = options;
-  const app = Fastify({ logger: withSafeSerializers(logger) }).withTypeProvider<ZodTypeProvider>();
+  const {
+    service,
+    apiToken = null,
+    calendar = null,
+    logger = false,
+    trustProxy = false,
+    version = "0.0.0",
+  } = options;
+  const app = Fastify({
+    logger: withSafeSerializers(logger),
+    trustProxy,
+  }).withTypeProvider<ZodTypeProvider>();
 
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);

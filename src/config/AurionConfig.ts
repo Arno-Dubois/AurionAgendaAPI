@@ -1,7 +1,7 @@
 import { IANAZone } from "luxon";
 import { z } from "zod";
 import { Credentials } from "../domain/Credentials.js";
-import { parseEnv, positiveInt } from "./env.js";
+import { parseEnv, positiveInt, readSecretFiles } from "./env.js";
 
 export { ConfigError } from "./env.js";
 
@@ -41,9 +41,12 @@ const EnvSchema = z.object({
   AURION_REQUEST_TIMEOUT_MS: positiveInt(DEFAULTS.requestTimeoutMs),
 });
 
+/** Variables that may also be given as a file path in `<NAME>_FILE` (Docker secrets). */
+export const AURION_SECRETS = ["AURION_USERNAME", "AURION_PASSWORD"] as const;
+
 /** Reads and validates configuration from environment variables. */
 export function loadConfigFromEnv(env: NodeJS.ProcessEnv = process.env): AurionConfig {
-  const e = parseEnv(EnvSchema, env);
+  const e = parseEnv(EnvSchema, readSecretFiles(env, AURION_SECRETS));
   return {
     baseUrl: new URL(e.AURION_BASE_URL),
     credentials: new Credentials(e.AURION_USERNAME, e.AURION_PASSWORD),

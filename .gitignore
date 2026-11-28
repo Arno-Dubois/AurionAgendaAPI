@@ -9,3 +9,6 @@ coverage/
 
 # HAR captures contain your password and session cookies in plain text
 *.har
+
+# Docker secrets (deploy/compose.secrets.yaml)
+secrets/

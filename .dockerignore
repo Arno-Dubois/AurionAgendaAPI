@@ -1,0 +1,9 @@
+# Allow-list: only what the image build needs. Everything else, in particular .env, HAR
+# captures (passwords in clear text) and secrets/, never reaches the build context.
+*
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!tsconfig.json
+!tsconfig.build.json
+!src/
