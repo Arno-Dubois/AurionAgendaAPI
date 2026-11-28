@@ -8,7 +8,6 @@ Google Calendar, Apple Calendar or Outlook.
 
 > **Status:** milestone 4 of the [roadmap](#roadmap). The scraper, a CLI, the REST API and the iCal feed work, packaged as a Docker image with a [self-hosting guide](docs/self-hosting.md).
 
-
 ```text
 $ curl 'localhost:3000/v1/events/next'
 {"at":"2026-11-18T10:00:00.000+01:00","timezone":"Europe/Paris","event":{"title":"Optimisation energétique des systèmes numériques embarqués","start":"2026-11-18T13:30:00.000+01:00",…}}
