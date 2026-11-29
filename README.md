@@ -6,6 +6,11 @@ Self-hosted TypeScript service that reads your timetable from **Aurion** (the JU
 portal) and exposes it as a JSON REST API and as an iCal feed you can subscribe to from
 Google Calendar, Apple Calendar or Outlook.
 
+<p align="center">
+  <img src="docs/demo.gif" width="300" alt="A phone calendar subscribes to the feed URL and a week of classes, lab sessions and an exam appear; tapping the exam shows its room, teacher and type">
+</p>
+<p align="center"><sub>The week shown is the feed's real output for the anonymised demo data (<code>pnpm fake-aurion</code>); the calendar app is a mockup.</sub></p>
+
 > **Status:** milestone 4 of the [roadmap](#roadmap). The scraper, a CLI, the REST API and the iCal feed work, packaged as a Docker image with a [self-hosting guide](docs/self-hosting.md).
 
 ```text
@@ -36,7 +41,7 @@ machine except to log in to Aurion.
 ## Quick start
 
 Requires [pnpm](https://pnpm.io). pnpm downloads the Node.js version the project pins
-(24 LTS, `devEngines.runtime` in `package.json`), so your system Node does not matter.
+(26 LTS, `devEngines.runtime` in `package.json`), so your system Node does not matter.
 
 ```bash
 pnpm install
