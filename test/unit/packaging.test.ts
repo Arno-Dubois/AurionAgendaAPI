@@ -18,7 +18,7 @@ describe("packaging", () => {
     expect(
       nodeVersion,
       "devEngines.runtime.version in package.json must be the Dockerfile's Node version: " +
-      "change it, then run pnpm install --lockfile-only",
+        "change it, then run pnpm install --lockfile-only",
     ).toBe(from);
     expect(read(".nvmrc").trim()).toBe(nodeMajor);
   });
