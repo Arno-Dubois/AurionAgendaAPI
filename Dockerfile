@@ -10,10 +10,14 @@ FROM base AS pnpm
 WORKDIR /app
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 # Installs "packageManager" (pnpm@x.y.z) with npm rather than corepack, whose bundled
-# signing keys lag behind pnpm releases. pnpm's install script only swaps in a native
-# binary, which is optional.
+# signing keys lag behind pnpm releases. Install scripts are off, then only pnpm's own runs:
+# it replaces the `pnpm` placeholder with the native binary for this platform. The
+# placeholder is a script without a shebang, which BuildKit's built-in QEMU (used for arm64
+# when the host's emulator is unavailable) refuses to run: "Exec format error".
 RUN npm install --global --no-audit --no-fund --ignore-scripts \
-      "$(node -p 'require("./package.json").packageManager')"
+      "$(node -p 'require("./package.json").packageManager')" \
+    && node "$(npm root --global)/pnpm/install.js" \
+    && pnpm --version
 
 # ---- deps: production dependencies only ---------------------------------------------------
 # Its own stage so that the node_modules layer of the final image only changes with the
