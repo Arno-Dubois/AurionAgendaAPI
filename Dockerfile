@@ -3,7 +3,7 @@
 # the one in devEngines.runtime in package.json, so pnpm does not download another Node; the
 # packaging test fails until both match (steps in .github/dependabot.yml). No `# syntax=` line: the Dockerfile frontend built
 # into the engine is used, rather than one pulled from Docker Hub.
-FROM node:26.13.1-alpine@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5 AS base
+FROM node:26.14.0-alpine@sha256:454d0b047f8c94058fee4e5c4c05c6ff84eb61989321c334cbb6f343f295a9eb AS base
 
 # ---- pnpm: the package manager pinned in package.json ----------------------------------
 FROM base AS pnpm
